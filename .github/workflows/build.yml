@@ -14,7 +14,7 @@ jobs:
           unzip -q -o "$(ls *.zip | tail -1)" -d work
           cd work
           D=$(dirname "$(find . -name build.py | head -1)")
-          echo "KIT=$PWD/$D" >> $GITHUB_ENV
+          echo "KIT=$(cd "$D" && pwd)" >> $GITHUB_ENV
       - name: Patch the game
         run: cd "$KIT" && python3 build.py original out
       - name: Align and sign
