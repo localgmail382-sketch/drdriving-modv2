@@ -1,0 +1,37 @@
+name: Build modded Dr. Driving
+on:
+  workflow_dispatch:
+  push:
+    paths: ['*.zip']
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip the uploaded zip
+        run: |
+          mkdir work
+          unzip -q -o "$(ls *.zip | tail -1)" -d work
+          cd work
+          D=$(dirname "$(find . -name build.py | head -1)")
+          echo "KIT=$PWD/$D" >> $GITHUB_ENV
+      - name: Patch the game
+        run: cd "$KIT" && python3 build.py original out
+      - name: Align and sign
+        run: |
+          cd "$KIT"
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          mkdir -p signed
+          for f in out/*.apk; do
+            n=$(basename $f)
+            $BT/zipalign -p -f 4 $f signed/$n
+            $BT/apksigner sign --ks mod.keystore --ks-pass pass:drdriving-mod --ks-key-alias mod --key-pass pass:drdriving-mod signed/$n
+            $BT/apksigner verify signed/$n
+          done
+          cd signed && cp DrDriving-universal.apk ../ && zip -0 ../DrDriving-mod.apks base.apk split_config*.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DrDriving-mod
+          path: |
+            ${{ env.KIT }}/DrDriving-universal.apk
+            ${{ env.KIT }}/DrDriving-mod.apks
